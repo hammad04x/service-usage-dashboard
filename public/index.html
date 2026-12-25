@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service Usage — Last 30 Days</title>
+  <script defer src="app.js"></script>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      background: #f6f8fb;
+      color: #142138;
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+      --blue: #225fdb;
+      --border: #dfe5ee;
+      --gray: #58687e;
+    }
+    main { max-width: 1192px; margin: auto; padding: 38px 36px }
+    h1, h2, p, ul { margin: 0 }
+    h1 { font-size: clamp(24px, 3vw, 32px); letter-spacing: -.04em; line-height: 1.25 }
+    #range, h2, #alert div { display: flex; align-items: center; gap: 9px }
+    #range { margin: 8px 0 25px; color: var(--gray) }
+    svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+    #metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px }
+    article, .scroll {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 2px 4px #15273d05;
+    }
+    article { position: relative; padding: 25px; color: var(--gray); font-weight: 500 }
+    strong { display: block; font-size: clamp(28px, 3.2vw, 40px); letter-spacing: -.05em; color: #101e35; line-height: 1.2; margin-bottom: 6px }
+    .spark { position: absolute; width: 29%; height: auto; right: 6%; bottom: 31%; color: var(--blue); stroke-width: 3 }
+    #alert { margin-top: 18px; padding: 14px 20px; border: 1px solid #facdcd; background: #fff1f1; color: #a42329; border-radius: 10px }
+    #alert svg { width: 20px; height: 20px; color: #d63239 }
+    #alert div + div { margin-top: 8px }
+    #filters { margin: 28px 0 16px; display: flex; flex-wrap: wrap; gap: 9px }
+    button { background: white; color: #35455c; font: inherit; font-weight: 500; border: 1px solid #d8e0eb; border-radius: 24px; padding: 8px 16px; cursor: pointer }
+    button:hover { border-color: var(--blue); color: var(--blue) }
+    button[aria-pressed=true] { background: var(--blue); color: white; border-color: var(--blue) }
+    :focus-visible { outline: 3px solid #8db8ff; outline-offset: 2px }
+    .scroll { overflow-x: auto }
+    table { width: 100%; border-collapse: collapse; text-align: right; white-space: nowrap }
+    th, td { padding: 14px 24px; text-align: inherit }
+    th { background: #f9fafc; font-size: 13px; color: var(--gray); font-weight: 600 }
+    th[aria-sort] { color: var(--blue) }
+    td { border-top: 1px solid #e9edf3; color: #324158 }
+    th:first-child, td:first-child { text-align: left }
+    td:first-child { font-weight: 600; color: #18253b }
+    tbody tr:hover { background: #f5f9ff }
+    td[data-level]::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 9px 1px 0 }
+    [data-level=low]::before { background: #19ac74 }
+    [data-level=medium]::before { background: #edb214 }
+    [data-level=high]::before { background: #ed484f }
+    .notes { margin-top: 20px; padding: 16px 20px; background: #edf0f5; border-radius: 10px; color: var(--gray); font-size: 13px }
+    h2 { color: #46546a; font-size: 14px }
+    ul { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; list-style: none; margin-top: 7px }
+    li::before { content: '•'; margin-right: 7px; color: #8591a3 }
+    @media (max-width: 1000px) {
+      main { padding: 26px 20px }
+      article { padding: 18px }
+      .spark { width: 24%; bottom: 20% }
+      th, td { padding: 13px 16px }
+      button { padding: 8px 12px }
+    }
+    @media (max-width: 760px) {
+      main { padding: 22px 15px }
+      #metrics { grid-template-columns: 1fr; gap: 12px }
+      strong { font-size: 32px }
+      .spark { width: 31%; max-width: 130px; bottom: 32% }
+      #filters { gap: 7px; margin-top: 20px }
+      button { font-size: 13px; min-height: 40px }
+      #alert, .notes { padding: 14px }
+      #alert div { align-items: start }
+      ul { flex-direction: column }
+      th:first-child, td:first-child { position: sticky; left: 0; background: #fff; border-right: 1px solid var(--border) }
+      th:first-child { background: #f9fafc }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Service Usage — Last 30 Days</h1>
+    <p id="range">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18"/></svg>
+      <span></span>
+    </p>
+  </header>
+  <p id="status" role="status">Loading usage…</p>
+  <div id="dashboard" hidden>
+    <section id="metrics" aria-label="30-day totals"></section>
+    <aside id="alert" aria-live="polite"></aside>
+    <div id="filters" role="group" aria-label="Filter by service"></div>
+    <section class="scroll" tabindex="0" aria-label="Service breakdown">
+      <table>
+        <thead><tr>
+          <th>Service</th><th>Requests</th><th>Errors</th>
+          <th aria-sort="descending">Error % ↓</th><th>Avg p95</th><th>Cost (USD)</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <section class="notes">
+      <h2>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-9v.5"/></svg>
+        Data notes
+      </h2>
+      <ul id="notes"></ul>
+    </section>
+  </div>
+</main>
+</body>
+</html>
